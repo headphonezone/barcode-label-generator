@@ -7,6 +7,7 @@ by hand -- nothing comes from the SKU catalog.
 import streamlit as st
 
 from mrp_app_section import render_page_preview
+from spare_docx_builder import build_spare_label_docx
 from spare_label_builder import (
     build_spare_label_pdf, expand_spare_entries, label_overflows, prepare_artwork,
     LABELS_PER_PAGE, TOP_MARGIN_MM, SIDE_MARGIN_MM, VERTICAL_PITCH_MM,
@@ -149,20 +150,25 @@ def render_spare_section():
                              key="spare_generate")
 
     if generate:
+        sheet_args = dict(
+            start_position=start_position,
+            top_margin_mm=top_margin,
+            left_margin_mm=side_margin,
+            vertical_pitch_mm=row_pitch,
+            show_outlines=show_outlines,
+        )
         entries = expand_spare_entries(st.session_state.spare_items)
         with st.spinner("Building Spare label sheet..."):
-            pdf_bytes = build_spare_label_pdf(
-                entries, start_position=start_position, top_margin_mm=top_margin,
-                left_margin_mm=side_margin, vertical_pitch_mm=row_pitch,
-                show_outlines=show_outlines,
-            ).getvalue()
+            docx_bytes = build_spare_label_docx(entries, **sheet_args)
+            # the PDF is only rendered for the on-screen preview -- same 24L geometry
+            pdf_bytes = build_spare_label_pdf(entries, **sheet_args).getvalue()
             preview = render_page_preview(pdf_bytes)
         st.success(f"Label sheet ready — {total_labels} labels.")
         st.download_button(
-            label="⬇️ Download .pdf",
-            data=pdf_bytes,
-            file_name="spare_labels.pdf",
-            mime="application/pdf",
+            label="⬇️ Download .docx",
+            data=docx_bytes,
+            file_name="spare_labels.docx",
+            mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
             use_container_width=True,
         )
@@ -170,4 +176,5 @@ def render_spare_section():
 
     st.divider()
     st.caption("24 labels per A4 sheet — 63.5 x 33.9 mm, 3 across x 8 down. "
-               "Print at 100% / 'Actual size' (not 'Fit to page').")
+               "From Word, keep scaling at 100% / 'No Scaling' (not 'Scale to paper size'); "
+               "if Word warns that margins are outside the printable area, choose Ignore/Yes.")

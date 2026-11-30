@@ -100,9 +100,9 @@ def _paragraph(text, font, size_pt):
     return Paragraph(escape(str(text).strip()).replace("\n", "<br/>"), style)
 
 
-def _layout(info, scale):
+def _layout(info, scale, trim_w_mm=0.0):
     """Paragraphs for the label's non-empty fields at this scale, with their heights."""
-    width = (LABEL_WIDTH_MM - 2 * PAD_X_MM) * mm
+    width = (LABEL_WIDTH_MM - 2 * PAD_X_MM - trim_w_mm) * mm
     parts = []
     for key, font, pt in (("brand", BRAND_FONT, BRAND_PT),
                           ("model", MODEL_FONT, MODEL_PT),
@@ -115,12 +115,13 @@ def _layout(info, scale):
     return parts, total
 
 
-def fit_layout(info):
-    """Largest scale whose text block fits the label. Returns (parts, total_height_pt, fits)."""
-    avail = (LABEL_HEIGHT_MM - 2 * PAD_Y_MM) * mm
+def fit_layout(info, trim_w_mm=0.0, trim_h_mm=0.0):
+    """Largest scale whose text block fits the label. Returns (parts, total_height_pt, fits).
+    trim_*: extra room to leave free (the Word builder keeps a safety margin)."""
+    avail = (LABEL_HEIGHT_MM - 2 * PAD_Y_MM - trim_h_mm) * mm
     scale = 1.0
     while True:
-        parts, total = _layout(info, scale)
+        parts, total = _layout(info, scale, trim_w_mm)
         if total <= avail:
             return parts, total, True
         if scale - SCALE_STEP < MIN_SCALE - 1e-9:
