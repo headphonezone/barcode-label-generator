@@ -194,6 +194,6 @@ def render_spare_section():
         st.image(preview, caption="Page 1 preview (A4)", width="stretch")
 
     st.divider()
-    st.caption("24 labels per A4 sheet — 64 x 34 mm, 3 across x 8 down. "
+    st.caption("24 labels per A4 sheet — 3 across x 8 down. "
                "From Word, keep scaling at 100% / 'No Scaling' (not 'Scale to paper size'); "
                "if Word warns that margins are outside the printable area, choose Ignore/Yes.")

@@ -1,5 +1,5 @@
 """
-Builds "Spare" labels on 24-up A4 sheets (64 x 34 mm, 3 across x 8 down,
+Builds "Spare" labels on 24-up A4 sheets (64 mm wide, 3 across x 8 down,
 24 per page) as a PDF. A label is either plain text typed in by hand
 (Brand, Model and Feature, no barcode) or an uploaded artwork -- a PDF or
 image of the finished label, cropped to its content and scaled to fit.
@@ -23,13 +23,17 @@ from reportlab.platypus import Paragraph
 
 from label_builder import PAGE_WIDTH_MM, PAGE_HEIGHT_MM
 
-# ---- Label geometry (24-up A4 sheet, 64 x 34 mm; margins adjustable in the app) ----
-TOP_MARGIN_MM = 12.5
+# ---- Label geometry (24-up A4 sheet; margins adjustable in the app) ----
+# Vertical values are calibrated from a photo of a real printed sheet: at the
+# nominal 34 mm the rows drifted ~1.6 mm further down per row (about 5%, so
+# row 8 landed ~11 mm low, and row 1 ~1.4 mm low). The pitch is therefore
+# 34 / 1.05 and the top margin 1.4 mm smaller. Horizontal values are as measured.
+TOP_MARGIN_MM = 11.1
 SIDE_MARGIN_MM = 6.0
 LABEL_WIDTH_MM = 64.0
-LABEL_HEIGHT_MM = 34.0
+LABEL_HEIGHT_MM = 32.4
 HORIZONTAL_PITCH_MM = 67.0
-VERTICAL_PITCH_MM = 34.0
+VERTICAL_PITCH_MM = 32.4
 COLS_ACROSS = 3
 ROWS_DOWN = 8
 LABELS_PER_PAGE = COLS_ACROSS * ROWS_DOWN  # 24
