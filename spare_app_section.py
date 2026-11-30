@@ -10,7 +10,7 @@ from mrp_app_section import render_page_preview
 from spare_docx_builder import build_spare_label_docx
 from spare_label_builder import (
     build_spare_label_pdf, expand_spare_entries, label_overflows, prepare_artwork,
-    LABELS_PER_PAGE, TOP_MARGIN_MM, SIDE_MARGIN_MM, VERTICAL_PITCH_MM,
+    ARTWORK_PAD_MM, LABELS_PER_PAGE, TOP_MARGIN_MM, SIDE_MARGIN_MM, VERTICAL_PITCH_MM,
 )
 
 MAX_LABELS = 1500
@@ -134,6 +134,13 @@ def render_spare_section():
         with tcol3:
             row_pitch = st.number_input("Row pitch (mm)", value=float(VERTICAL_PITCH_MM), step=0.1,
                                         format="%.1f", key="spare_pitch")
+        artwork_pad = st.slider(
+            "Space around uploaded artwork (mm)", min_value=1.0, max_value=8.0,
+            value=float(ARTWORK_PAD_MM), step=0.5, key="spare_art_pad",
+            help="Uploaded artwork is scaled to fit inside the label with this much clear space "
+                 "on every side. Raise it to make the artwork smaller and keep it away from the "
+                 "die-cut edge.",
+        )
         show_outlines = st.checkbox(
             "Test print: draw label outlines", key="spare_outlines",
             help="Print on plain A4 paper, lay it over a label sheet against the light and check "
@@ -156,6 +163,7 @@ def render_spare_section():
             left_margin_mm=side_margin,
             vertical_pitch_mm=row_pitch,
             show_outlines=show_outlines,
+            artwork_pad_mm=artwork_pad,
         )
         entries = expand_spare_entries(st.session_state.spare_items)
         with st.spinner("Building Spare label sheet..."):
@@ -175,6 +183,6 @@ def render_spare_section():
         st.image(preview, caption="Page 1 preview (A4)", width="stretch")
 
     st.divider()
-    st.caption("24 labels per A4 sheet — 63.5 x 33.9 mm, 3 across x 8 down. "
+    st.caption("24 labels per A4 sheet — 64 x 34 mm, 3 across x 8 down. "
                "From Word, keep scaling at 100% / 'No Scaling' (not 'Scale to paper size'); "
                "if Word warns that margins are outside the printable area, choose Ignore/Yes.")

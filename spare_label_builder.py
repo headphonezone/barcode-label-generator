@@ -1,5 +1,5 @@
 """
-Builds "Spare" labels on 24-up A4 sheets (63.5 x 33.9 mm, 3 across x 8 down,
+Builds "Spare" labels on 24-up A4 sheets (64 x 34 mm, 3 across x 8 down,
 24 per page) as a PDF. A label is either plain text typed in by hand
 (Brand, Model and Feature, no barcode) or an uploaded artwork -- a PDF or
 image of the finished label, cropped to its content and scaled to fit.
@@ -23,13 +23,13 @@ from reportlab.platypus import Paragraph
 
 from label_builder import PAGE_WIDTH_MM, PAGE_HEIGHT_MM
 
-# ---- Label geometry (24-up A4 sheet, 63.5 x 33.9 mm; adjustable in the app) ----
-TOP_MARGIN_MM = 12.9
-SIDE_MARGIN_MM = 7.0
-LABEL_WIDTH_MM = 63.5
-LABEL_HEIGHT_MM = 33.9
-HORIZONTAL_PITCH_MM = 66.0
-VERTICAL_PITCH_MM = 33.9
+# ---- Label geometry (24-up A4 sheet, 64 x 34 mm; margins adjustable in the app) ----
+TOP_MARGIN_MM = 12.5
+SIDE_MARGIN_MM = 6.0
+LABEL_WIDTH_MM = 64.0
+LABEL_HEIGHT_MM = 34.0
+HORIZONTAL_PITCH_MM = 67.0
+VERTICAL_PITCH_MM = 34.0
 COLS_ACROSS = 3
 ROWS_DOWN = 8
 LABELS_PER_PAGE = COLS_ACROSS * ROWS_DOWN  # 24
@@ -48,7 +48,7 @@ SCALE_STEP = 0.05
 
 # ---- Uploaded artwork ----
 ARTWORK_DPI = 300               # PDF pages are rasterised at this resolution
-ARTWORK_PAD_MM = 0.5            # clear space between the artwork and the die-cut edge
+ARTWORK_PAD_MM = 2.0            # default clear space between the artwork and the die-cut edge
 BLANK_THRESHOLD = 247           # pixels lighter than this (0-255) count as paper
 MAX_PDF_PAGES = 20
 
@@ -134,23 +134,23 @@ def label_overflows(info):
     return "image" not in info and not fit_layout(info)[2]
 
 
-def _draw_artwork(c, x0, y_top, reader):
+def _draw_artwork(c, x0, y_top, reader, pad_mm):
     """Artwork scaled to fit the label (aspect ratio kept), centred."""
     iw, ih = reader.getSize()
-    box_w = (LABEL_WIDTH_MM - 2 * ARTWORK_PAD_MM) * mm
-    box_h = (LABEL_HEIGHT_MM - 2 * ARTWORK_PAD_MM) * mm
+    box_w = (LABEL_WIDTH_MM - 2 * pad_mm) * mm
+    box_h = (LABEL_HEIGHT_MM - 2 * pad_mm) * mm
     scale = min(box_w / iw, box_h / ih)
     w, h = iw * scale, ih * scale
     c.drawImage(reader, x0 + (LABEL_WIDTH_MM * mm - w) / 2,
                 y_top - (LABEL_HEIGHT_MM * mm + h) / 2, width=w, height=h)
 
 
-def _draw_label(c, x0, y_top, info, readers):
+def _draw_label(c, x0, y_top, info, readers, artwork_pad_mm):
     if "image" in info:
         key = info["image_key"]
         if key not in readers:
             readers[key] = ImageReader(io.BytesIO(info["image"]))
-        _draw_artwork(c, x0, y_top, readers[key])
+        _draw_artwork(c, x0, y_top, readers[key], artwork_pad_mm)
         return
     parts, total, _ = fit_layout(info)
     y = y_top - max(PAD_Y_MM * mm, (LABEL_HEIGHT_MM * mm - total) / 2)
@@ -178,13 +178,15 @@ def _draw_outlines(c, top_margin_mm, left_margin_mm, vertical_pitch_mm):
 def build_spare_label_pdf(entries, start_position=1, top_margin_mm=TOP_MARGIN_MM,
                           left_margin_mm=SIDE_MARGIN_MM,
                           vertical_pitch_mm=VERTICAL_PITCH_MM,
-                          show_outlines=False) -> io.BytesIO:
+                          show_outlines=False,
+                          artwork_pad_mm=ARTWORK_PAD_MM) -> io.BytesIO:
     """
     entries: list of dicts, one per sticker (quantity already expanded).
              Text labels: brand, model, feature. Artwork labels: image
              (PNG bytes) and image_key.
     start_position: 1-based label slot on the first page to start printing at.
     show_outlines: draw the 24 label outlines (test print on plain paper only).
+    artwork_pad_mm: clear space kept between uploaded artwork and the label edge.
     Returns an in-memory PDF (BytesIO).
     """
     buf = io.BytesIO()
@@ -203,7 +205,7 @@ def build_spare_label_pdf(entries, start_position=1, top_margin_mm=TOP_MARGIN_MM
         row, col = divmod(slot, COLS_ACROSS)
         x0 = left_margin_mm * mm + col * HORIZONTAL_PITCH_MM * mm
         y_top = (PAGE_HEIGHT_MM - top_margin_mm) * mm - row * vertical_pitch_mm * mm
-        _draw_label(c, x0, y_top, info, readers)
+        _draw_label(c, x0, y_top, info, readers, artwork_pad_mm)
         slot += 1
 
     c.showPage()

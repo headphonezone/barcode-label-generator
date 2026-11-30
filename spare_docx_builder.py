@@ -26,7 +26,7 @@ from mrp_docx_builder import (
     _fixed_layout, _set_table_borders, _zero_table_offsets, _set_cell_margins_mm, _set_cell_border,
 )
 from spare_label_builder import (
-    TOP_MARGIN_MM, SIDE_MARGIN_MM, LABEL_WIDTH_MM, LABEL_HEIGHT_MM, HORIZONTAL_PITCH_MM,
+    ARTWORK_PAD_MM, TOP_MARGIN_MM, SIDE_MARGIN_MM, LABEL_WIDTH_MM, LABEL_HEIGHT_MM, HORIZONTAL_PITCH_MM,
     VERTICAL_PITCH_MM, COLS_ACROSS, ROWS_DOWN, LABELS_PER_PAGE, PAD_X_MM, PAD_Y_MM,
     LINE_FACTOR, LINE_GAP_PT, BRAND_PT, MODEL_PT, FEATURE_PT, fit_layout,
 )
@@ -37,9 +37,9 @@ FONT = "Arial"
 # can't push the last line out of the exact-height row
 WORD_TRIM_W_MM = 1.0
 WORD_TRIM_H_MM = 1.0
-# artwork stays this far from the die-cut edge (an inline picture's line is
-# a little taller than the picture itself)
-WORD_ARTWORK_PAD_MM = 1.0
+# an inline picture's line is a little taller than the picture itself, so
+# artwork never gets closer than this to the die-cut edge in Word
+MIN_ARTWORK_PAD_MM = 1.0
 TINY_PT = 1                                                  # font size of picture-only paragraphs
 
 
@@ -94,11 +94,12 @@ def _fill_text_label(cell, info):
         first = False
 
 
-def _fill_artwork_label(cell, info, pic_inserter):
+def _fill_artwork_label(cell, info, pic_inserter, pad_mm):
     img = Image.open(io.BytesIO(info["image"]))
     iw, ih = img.size
-    box_w = LABEL_WIDTH_MM - 2 * WORD_ARTWORK_PAD_MM
-    box_h = LABEL_HEIGHT_MM - 2 * WORD_ARTWORK_PAD_MM
+    pad_mm = max(pad_mm, MIN_ARTWORK_PAD_MM)
+    box_w = LABEL_WIDTH_MM - 2 * pad_mm
+    box_h = LABEL_HEIGHT_MM - 2 * pad_mm
     scale = min(box_w / iw, box_h / ih)
     p = cell.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -109,12 +110,12 @@ def _fill_artwork_label(cell, info, pic_inserter):
         run.font.size = Pt(TINY_PT)
 
 
-def _fill_label(cell, info, pic_inserter):
+def _fill_label(cell, info, pic_inserter, artwork_pad_mm):
     _set_cell_margins_mm(cell, top=PAD_Y_MM, bottom=PAD_Y_MM, left=PAD_X_MM, right=PAD_X_MM)
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     if "image" in info:
         _set_cell_margins_mm(cell)   # artwork is positioned by its own pad
-        _fill_artwork_label(cell, info, pic_inserter)
+        _fill_artwork_label(cell, info, pic_inserter, artwork_pad_mm)
     else:
         _fill_text_label(cell, info)
 
@@ -145,7 +146,8 @@ def _new_sheet_table(document, vertical_pitch_mm, show_outlines):
 def build_spare_label_docx(entries, start_position=1, top_margin_mm=TOP_MARGIN_MM,
                            left_margin_mm=SIDE_MARGIN_MM,
                            vertical_pitch_mm=VERTICAL_PITCH_MM,
-                           show_outlines=False) -> io.BytesIO:
+                           show_outlines=False,
+                           artwork_pad_mm=ARTWORK_PAD_MM) -> io.BytesIO:
     """Same arguments as spare_label_builder.build_spare_label_pdf; returns a .docx (BytesIO)."""
     document = docx.Document()
     # Word 2010 mode (python-docx's template) pulls each table left by its
@@ -176,7 +178,8 @@ def build_spare_label_docx(entries, start_position=1, top_margin_mm=TOP_MARGIN_M
         table = _new_sheet_table(document, vertical_pitch_mm, show_outlines)
         while slot < LABELS_PER_PAGE and idx < total:
             row, col = divmod(slot, COLS_ACROSS)
-            _fill_label(table.rows[row].cells[col * 2], entries[idx], pic_inserter)
+            _fill_label(table.rows[row].cells[col * 2], entries[idx], pic_inserter,
+                        artwork_pad_mm)
             slot += 1
             idx += 1
         slot = 0
