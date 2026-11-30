@@ -137,6 +137,7 @@ def render_mrp_section(catalog_df):
             st.error(f"Please fill in: {', '.join(missing)}")
         else:
             item = {
+                "sku": row["sku"],
                 "barcode": barcode_value.strip(), "short_name": short_name.strip(),
                 "importer": importer,
                 "product_type": product_type, "model_name": model_name.strip(),
@@ -164,7 +165,7 @@ def render_mrp_section(catalog_df):
     for idx, item in enumerate(st.session_state.mrp_items):
         c1, c2, c3, c4 = st.columns([4, 3, 2, 1])
         c1.write(f"{item['short_name']}  ·  Rs.{item['mrp']}/-")
-        c2.write(item["barcode"])
+        c2.write(f"⚠️ {item['barcode']} — not in sheet" if item.get("stale") else item["barcode"])
         c3.write(f"x{item['qty']}")
         if c4.button("🗑️", key=f"mrp_del_{idx}"):
             st.session_state.mrp_items.pop(idx)

@@ -89,6 +89,36 @@ def _validate_and_extract(df: pd.DataFrame) -> pd.DataFrame:
     return out[["sku", "short_name", "label_short_name", "barcode"]]
 
 
+def resync_items(items: list, catalog: pd.DataFrame) -> tuple[int, int]:
+    """
+    Bring print-list items in line with a freshly loaded catalog. Items keep
+    the barcode they were added with, so when the sheet changes a SKU's
+    barcode, already-added items would otherwise still print the old one.
+
+    An item whose barcode is no longer listed for its SKU gets the SKU's
+    current barcode when there is exactly one; otherwise (SKU removed, or
+    now listed with several barcodes) it is flagged "stale" so the list can
+    warn instead of guessing. Returns (updated, stale) counts.
+    """
+    barcodes = catalog.groupby("sku")["barcode"].agg(lambda s: list(dict.fromkeys(s)))
+    updated = stale = 0
+    for item in items:
+        sku = item.get("sku")
+        if not sku:  # typed in manually -- not tied to the sheet
+            continue
+        current = barcodes.get(sku, [])
+        if item["barcode"] in current:
+            item.pop("stale", None)
+        elif len(current) == 1:
+            item["barcode"] = current[0]
+            item.pop("stale", None)
+            updated += 1
+        else:
+            item["stale"] = True
+            stale += 1
+    return updated, stale
+
+
 def load_from_google_sheet(url_or_id: str) -> pd.DataFrame:
     csv_url = sheet_url_to_csv_export(url_or_id)
     # dtype=str is essential: barcodes are zero-padded digit strings

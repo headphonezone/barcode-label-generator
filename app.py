@@ -8,7 +8,7 @@ from label_builder import (
 )
 from pdf_label_builder import build_label_sheet_pdf
 from catalog_source import (
-    load_from_google_sheet, load_from_excel, DEFAULT_CATALOG_PATH, DEFAULT_SHEET_URL,
+    load_from_google_sheet, load_from_excel, resync_items, DEFAULT_CATALOG_PATH, DEFAULT_SHEET_URL,
 )
 from mrp_app_section import render_mrp_section
 from docx.enum.table import WD_ALIGN_VERTICAL
@@ -75,6 +75,17 @@ if st.session_state.catalog_source in (None, "live"):
             added = len(df) - (prev_count or 0)
             st.toast(f"SKU sheet updated — {added} new product(s)" if added > 0
                      else "SKU sheet updated", icon="🔄")
+        if st.session_state.get("catalog_fp") != fp:
+            # barcodes changed in the sheet -> fix items already in the print lists
+            updated, stale = (sum(n) for n in zip(
+                resync_items(st.session_state.label_items, df),
+                resync_items(st.session_state.get("mrp_items", []), df),
+            ))
+            if updated:
+                st.toast(f"Updated the barcode of {updated} item(s) in your print list", icon="🔄")
+            if stale:
+                st.toast(f"{stale} item(s) in your print list no longer match the sheet — check them",
+                         icon="⚠️")
         st.session_state.catalog_df, st.session_state.catalog_fp = df, fp
         st.session_state.catalog_source = "live"
         # the sheet link itself isn't shown -- the app may be publicly reachable
@@ -163,6 +174,7 @@ if catalog_df is not None and len(catalog_df) > 0:
         qty = st.number_input("Number of stickers to print", min_value=1, max_value=5000, value=1, step=1, key="qty_catalog")
         if st.button("Add to list", type="primary", use_container_width=True, key="add_catalog"):
             st.session_state.label_items.append({
+                "sku": row["sku"],
                 "name": row["short_name"],
                 "barcode": row["barcode"],
                 "qty": int(qty),
@@ -224,7 +236,7 @@ else:
     for idx, item in enumerate(st.session_state.label_items):
         c1, c2, c3, c4 = st.columns([4, 3, 2, 1])
         c1.write(item["name"])
-        c2.write(item["barcode"])
+        c2.write(f"⚠️ {item['barcode']} — not in sheet" if item.get("stale") else item["barcode"])
         c3.write(f"x{item['qty']}")
         if c4.button("🗑️", key=f"del_{idx}"):
             st.session_state.label_items.pop(idx)
