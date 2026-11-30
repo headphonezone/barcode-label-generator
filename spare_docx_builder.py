@@ -31,7 +31,10 @@ from spare_label_builder import (
     LINE_FACTOR, LINE_GAP_PT, BRAND_PT, MODEL_PT, FEATURE_PT, fit_layout,
 )
 
-GAP_WIDTH_MM = HORIZONTAL_PITCH_MM - LABEL_WIDTH_MM          # gap between columns
+GAP_WIDTH_MM = max(0.0, HORIZONTAL_PITCH_MM - LABEL_WIDTH_MM)  # gap between columns
+# label columns are every STEP-th table column; with no gap there are no gap columns
+COL_STEP = 2 if GAP_WIDTH_MM > 0.01 else 1
+TABLE_COLS = COLS_ACROSS * COL_STEP - (COL_STEP - 1)
 FONT = "Arial"
 # room kept free in the label so Word's slightly different line breaking
 # can't push the last line out of the exact-height row
@@ -111,24 +114,29 @@ def _fill_artwork_label(cell, info, pic_inserter, pad_mm):
 
 
 def _fill_label(cell, info, pic_inserter, artwork_pad_mm):
-    _set_cell_margins_mm(cell, top=PAD_Y_MM, bottom=PAD_Y_MM, left=PAD_X_MM, right=PAD_X_MM)
+    # Content is centred in the row; build_spare_label_docx shifts the table up
+    # by half the row/label height difference so that centre is the label box's.
     cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
     if "image" in info:
         _set_cell_margins_mm(cell)   # artwork is positioned by its own pad
         _fill_artwork_label(cell, info, pic_inserter, artwork_pad_mm)
     else:
+        # No top/bottom cell margin: in an exact-height row Word still adds it to the
+        # row, growing every text row by ~1.5 mm so the grid drifted down the page.
+        # Content is centred in the row anyway.
+        _set_cell_margins_mm(cell, left=PAD_X_MM, right=PAD_X_MM)
         _fill_text_label(cell, info)
 
 
 def _new_sheet_table(document, vertical_pitch_mm, show_outlines):
-    """One page: 8 rows x (label, gap, label, gap, label), each row one pitch high."""
-    table = document.add_table(rows=ROWS_DOWN, cols=COLS_ACROSS * 2 - 1)
+    """One page: 8 rows x (label[, gap, label, gap, label]), each row one pitch high."""
+    table = document.add_table(rows=ROWS_DOWN, cols=TABLE_COLS)
     table.autofit = False
     _fixed_layout(table)
     _set_table_borders(table, val="nil")
     _zero_table_offsets(table)
-    widths = [Mm(LABEL_WIDTH_MM) if i % 2 == 0 else Mm(GAP_WIDTH_MM)
-              for i in range(COLS_ACROSS * 2 - 1)]
+    widths = [Mm(LABEL_WIDTH_MM) if i % COL_STEP == 0 else Mm(GAP_WIDTH_MM)
+              for i in range(TABLE_COLS)]
     for i, col in enumerate(table.columns):
         col.width = widths[i]
     for row in table.rows:
@@ -138,7 +146,7 @@ def _new_sheet_table(document, vertical_pitch_mm, show_outlines):
             cell.width = widths[i]
             _set_cell_margins_mm(cell)
             _set_no_spacing(cell.paragraphs[0])
-            if show_outlines and i % 2 == 0:
+            if show_outlines and i % COL_STEP == 0:
                 _set_cell_border(cell)
     return table
 
@@ -158,7 +166,9 @@ def build_spare_label_docx(entries, start_position=1, top_margin_mm=TOP_MARGIN_M
     section = document.sections[0]
     section.page_width = Mm(PAGE_WIDTH_MM)
     section.page_height = Mm(PAGE_HEIGHT_MM)
-    section.top_margin = Mm(top_margin_mm)
+    # top_margin_mm is where the label box starts; rows are one pitch high and
+    # content is centred in them, so start the table half the extra height higher
+    section.top_margin = Mm(max(0.0, top_margin_mm - max(0.0, vertical_pitch_mm - LABEL_HEIGHT_MM) / 2))
     section.bottom_margin = Mm(0)
     section.left_margin = Mm(left_margin_mm)
     section.right_margin = Mm(max(0.0, PAGE_WIDTH_MM - left_margin_mm
@@ -178,7 +188,7 @@ def build_spare_label_docx(entries, start_position=1, top_margin_mm=TOP_MARGIN_M
         table = _new_sheet_table(document, vertical_pitch_mm, show_outlines)
         while slot < LABELS_PER_PAGE and idx < total:
             row, col = divmod(slot, COLS_ACROSS)
-            _fill_label(table.rows[row].cells[col * 2], entries[idx], pic_inserter,
+            _fill_label(table.rows[row].cells[col * COL_STEP], entries[idx], pic_inserter,
                         artwork_pad_mm)
             slot += 1
             idx += 1
