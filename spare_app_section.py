@@ -124,19 +124,36 @@ def render_spare_section():
                 f"({LABELS_PER_PAGE} labels/sheet)")
 
     with st.expander("⚙️ Alignment fine-tune (only if labels drift on your printed sheet)"):
+        # The keys carry the default values: Streamlit keeps a widget's old value
+        # for an open browser session even after the code's default changes, which
+        # made an old calibration silently stay in use. A new default = a new key.
         tcol1, tcol2, tcol3 = st.columns(3)
         with tcol1:
             top_margin = st.number_input("Top margin (mm)", value=float(TOP_MARGIN_MM), step=0.5,
-                                         format="%.1f", key="spare_top")
+                                         format="%.1f", key=f"spare_top_{TOP_MARGIN_MM}")
         with tcol2:
             side_margin = st.number_input("Side margin (mm)", value=float(SIDE_MARGIN_MM), step=0.5,
-                                          format="%.1f", key="spare_side")
+                                          format="%.1f", key=f"spare_side_{SIDE_MARGIN_MM}")
         with tcol3:
             row_pitch = st.number_input("Row pitch (mm)", value=float(VERTICAL_PITCH_MM), step=0.1,
-                                        format="%.1f", key="spare_pitch")
+                                        format="%.1f", key=f"spare_pitch_{VERTICAL_PITCH_MM}")
+        changed = [name for name, now, default in (
+            ("top margin", top_margin, TOP_MARGIN_MM), ("side margin", side_margin, SIDE_MARGIN_MM),
+            ("row pitch", row_pitch, VERTICAL_PITCH_MM)) if abs(now - default) > 1e-9]
+        if changed:
+            st.warning(f"Not the standard values ({', '.join(changed)}). Standard: top {TOP_MARGIN_MM} "
+                       f"/ side {SIDE_MARGIN_MM} / pitch {VERTICAL_PITCH_MM} mm.")
+            if st.button("Reset alignment to standard values", key="spare_reset_align"):
+                for k in (f"spare_top_{TOP_MARGIN_MM}", f"spare_side_{SIDE_MARGIN_MM}",
+                          f"spare_pitch_{VERTICAL_PITCH_MM}"):
+                    st.session_state.pop(k, None)
+                st.rerun()
+        else:
+            st.caption(f"Standard values in use: top {TOP_MARGIN_MM} / side {SIDE_MARGIN_MM} / "
+                       f"pitch {VERTICAL_PITCH_MM} mm.")
         artwork_pad = st.slider(
             "Space around uploaded artwork (mm)", min_value=1.0, max_value=8.0,
-            value=float(ARTWORK_PAD_MM), step=0.5, key="spare_art_pad",
+            value=float(ARTWORK_PAD_MM), step=0.5, key=f"spare_art_pad_{ARTWORK_PAD_MM}",
             help="Uploaded artwork is scaled to fit inside the label with this much clear space "
                  "on every side. Raise it to make the artwork smaller and keep it away from the "
                  "die-cut edge.",
