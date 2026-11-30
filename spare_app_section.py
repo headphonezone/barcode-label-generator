@@ -172,13 +172,24 @@ def render_spare_section():
             pdf_bytes = build_spare_label_pdf(entries, **sheet_args).getvalue()
             preview = render_page_preview(pdf_bytes)
         st.success(f"Label sheet ready — {total_labels} labels.")
-        st.download_button(
-            label="⬇️ Download .docx",
+        dl_word, dl_pdf = st.columns(2)
+        dl_word.download_button(
+            label="⬇️ Download .docx (Word)",
             data=docx_bytes,
             file_name="spare_labels.docx",
             mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             on_click="ignore",
             use_container_width=True,
+        )
+        dl_pdf.download_button(
+            label="⬇️ Download .pdf (exact positions)",
+            data=pdf_bytes,
+            file_name="spare_labels.pdf",
+            mime="application/pdf",
+            on_click="ignore",
+            use_container_width=True,
+            help="Every label is drawn at a fixed position, so it can't shift between "
+                 "viewers or Word versions. Print at 100% / Actual size.",
         )
         st.image(preview, caption="Page 1 preview (A4)", width="stretch")
 
